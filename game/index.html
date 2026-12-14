@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bannerfall Tactics — Turn-Based Tactics Campaign</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #141a26; --panel: #1e2739; --panel2: #26334d; --ink: #eef2f8;
+    --dim: #9fb0c9; --gold: #e8b34b; --red: #e84a4a; --green: #7ec850;
+    --blue: #5ec8d8; --line: #3a4a68;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 50% -10%, #243354 0%, var(--bg) 60%);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app { max-width: 1280px; margin: 0 auto; padding: 8px 12px 12px; }
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 6px 4px 10px;
+  }
+  header h1 { font-size: 26px; letter-spacing: 1px; color: var(--gold); text-shadow: 0 2px 0 #0008; }
+  header h1 .sub { color: var(--ink); font-size: 15px; font-weight: 600; letter-spacing: 2px; }
+  .hud { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+  .hud .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 5px 14px; text-align: center; min-width: 92px;
+  }
+  .hud .stat b { display: block; font-size: 21px; line-height: 1.1; }
+  .hud .stat span { font-size: 11px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
+  #hud-phase b { color: var(--green); }
+  #layout { display: flex; gap: 12px; align-items: flex-start; }
+  #board-wrap {
+    position: relative; flex: 0 0 auto; border-radius: 14px; overflow: hidden;
+    border: 2px solid var(--line); box-shadow: 0 14px 40px #000a;
+    background: #0d1220;
+  }
+  canvas#board { display: block; width: min(748px, 96vw); height: auto; cursor: pointer; touch-action: manipulation; }
+  #banner {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 5;
+  }
+  #banner .card {
+    background: #10182add; border: 2px solid var(--gold); border-radius: 16px;
+    padding: 18px 44px; text-align: center; box-shadow: 0 18px 50px #000c;
+  }
+  #banner h2 { font-size: 40px; letter-spacing: 3px; color: var(--gold); }
+  #banner p { color: var(--dim); font-size: 16px; margin-top: 4px; }
+  #side { flex: 1 1 300px; min-width: 280px; display: flex; flex-direction: column; gap: 10px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .box h3 { font-size: 13px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; margin-bottom: 8px; }
+  #unit-card .name { font-size: 22px; font-weight: 800; }
+  #unit-card .meta { color: var(--dim); font-size: 14px; margin: 2px 0 8px; }
+  .hpbar { height: 14px; background: #0d1220; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .hpbar i { display: block; height: 100%; background: linear-gradient(90deg, #4caf50, #8fe388); transition: width .25s; }
+  .hpbar.low i { background: linear-gradient(90deg, #c62828, #ef5350); }
+  #unit-card .nums { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 15px; }
+  #unit-card .nums b { color: var(--gold); }
+  #unit-card .status { margin-top: 6px; font-size: 14px; color: var(--blue); min-height: 18px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    font: inherit; font-weight: 700; color: var(--ink); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 10px;
+    cursor: pointer; transition: filter .12s, transform .05s; font-size: 15px;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.25); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary { background: linear-gradient(180deg, #d99a2b, #b57a17); color: #1c1405; border-color: #f0c46a; }
+  button.danger { background: linear-gradient(180deg, #b83a3a, #8e2626); border-color: #e88; }
+  button.armed { outline: 3px solid var(--gold); filter: brightness(1.3); }
+  #btn-endturn { grid-column: 1 / -1; font-size: 18px; padding: 13px; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; }
+  #log { height: 150px; overflow-y: auto; font-size: 14px; line-height: 1.45; color: #cdd9ec; }
+  #log div:last-child { color: #fff; font-weight: 600; }
+  #hint { font-size: 14px; color: var(--dim); line-height: 1.5; }
+  #hint b { color: var(--ink); }
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; display: none;
+    align-items: center; justify-content: center; padding: 16px;
+    background: #0a0f1acc; backdrop-filter: blur(3px);
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: linear-gradient(180deg, #243354, #182238);
+    border: 2px solid var(--gold); border-radius: 20px; max-width: 760px; width: 100%;
+    padding: 34px 40px; text-align: center; box-shadow: 0 30px 80px #000d;
+    max-height: 94vh; overflow-y: auto;
+  }
+  .sheet .kicker { letter-spacing: 4px; color: var(--dim); font-size: 13px; text-transform: uppercase; }
+  .sheet h2.big { font-size: 58px; line-height: 1.05; color: var(--gold); text-shadow: 0 4px 0 #0009; margin: 6px 0 4px; }
+  .sheet h2 { font-size: 38px; color: var(--gold); margin-bottom: 8px; }
+  .sheet p { color: #d7e1f2; font-size: 17px; line-height: 1.55; margin: 8px 0; }
+  .sheet .heroes { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 6px; }
+  .sheet .hero {
+    background: #10182a; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; width: 126px; font-size: 13px; color: var(--dim); line-height: 1.4;
+  }
+  .sheet .hero .g { font-size: 34px; display: block; line-height: 1.15; }
+  .sheet .hero b { color: var(--ink); font-size: 15px; display: block; }
+  .sheet .cta { margin-top: 20px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .sheet .cta button { font-size: 20px; padding: 14px 34px; border-radius: 12px; }
+  .sheet ul { text-align: left; margin: 10px auto; max-width: 600px; line-height: 1.65; font-size: 16px; color: #d7e1f2; padding-left: 22px; }
+  .sheet .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 18px; }
+  .sheet .card-btn { padding: 20px 14px; font-size: 16px; line-height: 1.45; border-radius: 14px; }
+  .sheet .card-btn .icon { font-size: 36px; display: block; margin-bottom: 6px; }
+  .sheet .card-btn b { font-size: 19px; display: block; color: var(--gold); margin-bottom: 4px; }
+  .sheet .card-btn span { color: var(--dim); font-weight: 500; font-size: 14px; }
+  .sheet table { margin: 14px auto; border-collapse: collapse; font-size: 18px; }
+  .sheet td { padding: 6px 22px; text-align: left; color: #d7e1f2; }
+  .sheet td:last-child { text-align: right; font-weight: 800; color: var(--gold); }
+  .sheet .seedline { margin-top: 14px; color: var(--dim); font-size: 14px; }
+  .sheet input {
+    font: inherit; background: #10182a; color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; width: 130px; text-align: center;
+  }
+  footer { text-align: center; color: var(--dim); font-size: 13px; padding: 10px 0 2px; }
+  @media (max-width: 1080px) {
+    #layout { flex-direction: column; align-items: center; }
+    #side { width: min(800px, 96vw); }
+    .sheet h2.big { font-size: 42px; }
+    header h1 { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>⚑ BANNERFALL <span class="sub">TACTICS</span></h1>
+    <div class="hud">
+      <div class="stat" id="hud-battle"><b>—</b><span>Battle</span></div>
+      <div class="stat" id="hud-turn"><b>—</b><span>Turn</span></div>
+      <div class="stat" id="hud-phase"><b>—</b><span>Phase</span></div>
+      <div class="stat" id="hud-score"><b>0</b><span>Score</span></div>
+      <div class="stat" id="hud-foes"><b>—</b><span>Foes left</span></div>
+    </div>
+  </header>
+
+  <div id="layout">
+    <div id="board-wrap">
+      <canvas id="board" width="800" height="640" aria-label="Tactics battle board"></canvas>
+      <div id="banner"><div class="card"><h2 id="banner-title"></h2><p id="banner-sub"></p></div></div>
+    </div>
+
+    <aside id="side">
+      <div class="box" id="unit-card">
+        <h3>Selected unit</h3>
+        <div class="name" id="uc-name">No unit selected</div>
+        <div class="meta" id="uc-meta">Click a hero to command them.</div>
+        <div class="hpbar" id="uc-hpbar"><i id="uc-hpfill" style="width:100%"></i></div>
+        <div class="nums" id="uc-nums"></div>
+        <div class="status" id="uc-status"></div>
+      </div>
+
+      <div class="box">
+        <h3>Orders</h3>
+        <div class="actions">
+          <button id="btn-attack">⚔ Attack</button>
+          <button id="btn-ability">✦ Ability</button>
+          <button id="btn-wait">⏳ Wait</button>
+          <button id="btn-threat">☠ Threat range</button>
+          <button id="btn-endturn" class="primary">End Turn ▶</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btn-pause">⏸ Pause</button>
+          <button id="btn-help">? Help</button>
+          <button id="btn-mute">🔊 Sound</button>
+          <button id="btn-restart">↻ Restart</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Battle log</h3>
+        <div id="log" aria-live="polite"></div>
+      </div>
+
+      <div class="box" id="hint">
+        <b>How to play:</b> click a hero, click a blue tile to move, then click a
+        red foe to attack. Forest = cover, hills = +damage, shrines heal.
+        Attack beside an ally for a <b>flank bonus</b>. Keys: <b>Tab</b> next hero,
+        <b>E</b> end turn, <b>T</b> threat, <b>H</b> help, <b>Esc</b> cancel/pause.
+      </div>
+    </aside>
+  </div>
+  <footer>Bannerfall Tactics — a 7-battle turn-based campaign. Same seed, same war: add ?seed=1234 to replay a campaign.</footer>
+</div>
+
+<div class="overlay open" id="ov-title">
+  <div class="sheet">
+    <div class="kicker">A turn-based tactics campaign</div>
+    <h2 class="big">⚑ BANNERFALL<br>TACTICS</h2>
+    <p>Warlord Vex stole the royal banner. Command five heroes across
+       <b>seven battles</b> — forests, fords, haunted chapels and one very
+       angry warlord — and take it back.</p>
+    <div class="heroes" id="title-heroes"></div>
+    <p>Move + act each turn · flanking &amp; high ground · cooldown abilities ·
+       poison, stun &amp; shields · upgrades between battles</p>
+    <div class="cta">
+      <button class="primary" id="btn-start">▶ Start Campaign</button>
+      <button id="btn-title-help">? How to play</button>
+    </div>
+    <div class="seedline">Campaign seed <input id="seed-input" inputmode="numeric" aria-label="Campaign seed">
+      (same seed = same battles)</div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-help">
+  <div class="sheet">
+    <h2>How to play</h2>
+    <ul>
+      <li><b>Your phase:</b> each hero may <b>move once</b> (blue tiles) and <b>act once</b> — attack, use an ability, or wait. When everyone has acted, the enemy phase begins automatically.</li>
+      <li><b>Attack:</b> select a hero, then click a foe in range (red tiles). The card shows damage and hit chance before you commit — hover or tap a foe to preview.</li>
+      <li><b>Terrain:</b> forest gives cover (−15% to be hit, −2 damage), hills grant +2 damage and +10% hit from above, shrines heal 4 HP, water and walls block movement.</li>
+      <li><b>Flanking:</b> attacking a foe that stands beside another of your heroes deals +2 damage. Rogue's Shadowstep sets this up and stuns.</li>
+      <li><b>Abilities</b> have cooldowns: Shield Wall, Volley, Fireball (burn), Mend (heal + cleanse), Shadowstep (stun). Cultists poison; Vex cleaves.</li>
+      <li><b>Threat range</b> (T) paints every tile enemies can hit next phase — keep squishy heroes out of the red.</li>
+      <li><b>Between battles</b> pick one upgrade. Fallen heroes return at 25% HP; if the whole squad falls, the campaign ends.</li>
+      <li><b>Score:</b> kills, fast victories and survivors all count. Win all 7 battles for the best grade.</li>
+      <li><b>Keys:</b> Tab next hero · A attack mode · Q ability · W wait · E end turn · T threat · H help · P/Esc pause · M mute. Mouse and touch work too.</li>
+    </ul>
+    <div class="cta"><button class="primary" id="btn-help-close">Back to battle</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-upgrade">
+  <div class="sheet">
+    <div class="kicker" id="upgrade-kicker">Victory</div>
+    <h2 id="upgrade-title">Choose an upgrade</h2>
+    <p id="upgrade-sub">The squad catches its breath. Pick one boon before the next battle.</p>
+    <div class="cards" id="upgrade-cards"></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-results">
+  <div class="sheet">
+    <div class="kicker" id="results-kicker">Campaign complete</div>
+    <h2 class="big" id="results-title">VICTORY</h2>
+    <p id="results-sub"></p>
+    <table id="results-table"></table>
+    <div class="cta">
+      <button class="primary" id="btn-again">↻ Play again</button>
+      <button id="btn-results-title">Title screen</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-pause">
+  <div class="sheet">
+    <h2>⏸ Paused</h2>
+    <p>The war waits for no one — except now.</p>
+    <div class="cta">
+      <button class="primary" id="btn-resume">▶ Resume</button>
+      <button id="btn-pause-help">? Help</button>
+      <button id="btn-pause-restart">↻ Restart campaign</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
